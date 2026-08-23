@@ -4,7 +4,7 @@
   "private": true,
   "description": "A private browser-based social-deduction game with peer-to-peer multiplayer.",
   "engines": {
-    "node": "24.x"
+    "node": ">=20.0.0"
   },
   "packageManager": "npm@11.11.0",
   "scripts": {
@@ -36,7 +36,7 @@
     "eslint": "9.39.1",
     "eslint-config-next": "16.3.1",
     "tailwindcss": "4.1.11",
-    "tsx": "4.23.12",
+    "tsx": "^4.23.12",
     "typescript": "5.9.3"
   }
 }
