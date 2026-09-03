@@ -577,7 +577,10 @@ function AmongUsApp() {
               newState.settings.playerSpeed,
               newState.lockedDoors,
             );
-            if (!validatedMovement) return prevState;
+            if (!validatedMovement) {
+              delete movementCheckpointsRef.current[senderId];
+              return prevState;
+            }
 
             const {
               checkpoint: nextCheckpoint,
@@ -846,6 +849,7 @@ function AmongUsApp() {
             if (newState.phase !== 'playing' || msg.playerId !== senderId) return prevState;
             const player = newState.players[senderId];
             const task = ALL_TASKS.find((candidate) => candidate.id === msg.taskId);
+            const needsLineOfSight = player?.isAlive ?? true;
             if (
               !player
               || player.role !== 'crewmate'
@@ -858,15 +862,15 @@ function AmongUsApp() {
                 player.y,
                 task.x,
                 task.y,
-                TASK_INTERACTION_RANGE,
+                TASK_INTERACTION_RANGE + (needsLineOfSight ? 0 : 30),
               )
-              || !hasLineOfSight(
+              || (needsLineOfSight && !hasLineOfSight(
                 player.x,
                 player.y,
                 task.x,
                 task.y,
                 newState.lockedDoors,
-              )
+              ))
             ) {
               return prevState;
             }
@@ -1206,6 +1210,21 @@ function AmongUsApp() {
         case 'STATE_SYNC': {
           gameStateRef.current = msg.gameState;
           setGameState(msg.gameState);
+          const currentId = localPlayerIdRef.current;
+          if (currentId && msg.gameState.players[currentId]) {
+            const remote = msg.gameState.players[currentId];
+            setLocalPlayer((current) => {
+              const dist = Math.hypot(current.x - remote.x, current.y - remote.y);
+              const shouldTeleport = dist > 180 || current.isAlive !== remote.isAlive;
+              return {
+                ...remote,
+                x: shouldTeleport ? remote.x : current.x,
+                y: shouldTeleport ? remote.y : current.y,
+                facing: shouldTeleport ? remote.facing : current.facing,
+                isMoving: shouldTeleport ? remote.isMoving : current.isMoving,
+              };
+            });
+          }
           break;
         }
 
@@ -1936,8 +1955,8 @@ function AmongUsApp() {
                 const timerId = setTimeout(() => {
                   updateGameState((s) => {
                     if (s.phase !== 'meeting' || s.meetingPhase !== 'voting' || !s.players[bot.id] || s.players[bot.id].hasVoted) return s;
-                    const aliveTargets = Object.values(s.players).filter((p) => p.isAlive);
-                    const randomChoice = Math.random() > 0.3
+                    const aliveTargets = Object.values(s.players).filter((p) => p.isAlive && p.id !== bot.id);
+                    const randomChoice = Math.random() > 0.3 && aliveTargets.length > 0
                       ? aliveTargets[Math.floor(Math.random() * aliveTargets.length)].id
                       : 'skip';
 
@@ -2082,6 +2101,10 @@ function AmongUsApp() {
                 ) as Record<string, Player>;
 
                 movementCheckpointsRef.current = {};
+                const localRespawn = respawnPlayers[localPlayerIdRef.current];
+                if (localRespawn) {
+                  setLocalPlayer(localRespawn);
+                }
                 const resumeState: GameState = {
                   ...curr,
                   phase: 'playing',

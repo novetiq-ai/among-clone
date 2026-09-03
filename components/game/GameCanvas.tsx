@@ -267,6 +267,16 @@ export function GameCanvas({
   const [nearbyAdminTable, setNearbyAdminTable] = useState(false);
   const [nearbyFixSabotage, setNearbyFixSabotage] = useState<SabotageType | null>(null);
 
+  // Proximity Cache Refs to eliminate cascading 60 FPS React re-renders
+  const nearbyEmergencyButtonRef = useRef(false);
+  const nearbySecurityDeskRef = useRef(false);
+  const nearbyAdminTableRef = useRef(false);
+  const nearbyFixSabotageRef = useRef<SabotageType | null>(null);
+  const nearbyTaskIdRef = useRef<string | null>(null);
+  const nearbyDeadBodyIdRef = useRef<string | null>(null);
+  const nearbyKillTargetIdRef = useRef<string | null>(null);
+  const nearbyVentIdRef = useRef<string | null>(null);
+
   // Current room indicator computed from player coordinates
   const currentRoomName = getCurrentRoomName(localPlayer.x, localPlayer.y);
 
@@ -697,21 +707,33 @@ export function GameCanvas({
           // Emergency Button Proximity in Cafeteria (Blocked during active Sabotage Crisis)
           const distToEmergency = Math.hypot(currentX - EMERGENCY_BUTTON_POS.x, currentY - EMERGENCY_BUTTON_POS.y);
           const hasEmergencyMeetingsLeft = (localP.emergencyMeetingsLeft ?? curSettings.emergencyMeetings) > 0;
-          setNearbyEmergencyButton(
+          const canEmergency = (
             distToEmergency < 140 &&
             localP.isAlive &&
             !localP.inVent &&
             !curActiveSab &&
             hasEmergencyMeetingsLeft
           );
+          if (nearbyEmergencyButtonRef.current !== canEmergency) {
+            nearbyEmergencyButtonRef.current = canEmergency;
+            setNearbyEmergencyButton(canEmergency);
+          }
 
           // Security CCTV Console Proximity
           const distToSecurityDesk = Math.hypot(currentX - 640, currentY - 760);
-          setNearbySecurityDesk(distToSecurityDesk < 75 && localP.isAlive && !localP.inVent && curActiveSab?.type !== 'comms');
+          const canSecurity = distToSecurityDesk < 75 && localP.isAlive && !localP.inVent && curActiveSab?.type !== 'comms';
+          if (nearbySecurityDeskRef.current !== canSecurity) {
+            nearbySecurityDeskRef.current = canSecurity;
+            setNearbySecurityDesk(canSecurity);
+          }
 
           // Admin Radar Table Proximity
           const distToAdminTable = Math.hypot(currentX - 1490, currentY - 890);
-          setNearbyAdminTable(distToAdminTable < 80 && localP.isAlive && !localP.inVent && curActiveSab?.type !== 'comms');
+          const canAdmin = distToAdminTable < 80 && localP.isAlive && !localP.inVent && curActiveSab?.type !== 'comms';
+          if (nearbyAdminTableRef.current !== canAdmin) {
+            nearbyAdminTableRef.current = canAdmin;
+            setNearbyAdminTable(canAdmin);
+          }
 
           // Emergency Sabotage Fix Proximity (Both Consoles for O2 & Reactor)
           let nearbySab: SabotageType | null = null;
@@ -757,17 +779,22 @@ export function GameCanvas({
               ) nearbySab = 'comms';
             }
           }
-          setNearbyFixSabotage(nearbySab);
+          if (nearbyFixSabotageRef.current !== nearbySab) {
+            nearbyFixSabotageRef.current = nearbySab;
+            setNearbyFixSabotage(nearbySab);
+          }
 
           // Comms disables task consoles and their navigation data until repaired.
+          // Ghosts do not require line-of-sight to interact with tasks.
           let foundTask: TaskDefinition | null = null;
           if (!localP.inVent && curActiveSab?.type !== 'comms') {
+            const taskRange = !localP.isAlive ? 95 : 75;
             for (const t of ALL_TASKS) {
               if (localP.assignedTasks.includes(t.id) && !localP.completedTasks.includes(t.id)) {
                 const d = Math.hypot(currentX - t.x, currentY - t.y);
                 if (
-                  d < 75
-                  && hasLineOfSight(currentX, currentY, t.x, t.y, curLockedDoors)
+                  d < taskRange
+                  && (!localP.isAlive || hasLineOfSight(currentX, currentY, t.x, t.y, curLockedDoors))
                 ) {
                   foundTask = t;
                   break;
@@ -775,7 +802,11 @@ export function GameCanvas({
               }
             }
           }
-          setNearbyTask(foundTask);
+          const nextTaskId = foundTask ? foundTask.id : null;
+          if (nearbyTaskIdRef.current !== nextTaskId) {
+            nearbyTaskIdRef.current = nextTaskId;
+            setNearbyTask(foundTask);
+          }
 
           // Dead Body Proximity. Match the host's range and line-of-sight
           // validation so the report control never advertises a rejected action.
@@ -793,7 +824,11 @@ export function GameCanvas({
               }
             }
           }
-          setNearbyDeadBody(foundBody);
+          const nextBodyId = foundBody ? foundBody.id : null;
+          if (nearbyDeadBodyIdRef.current !== nextBodyId) {
+            nearbyDeadBodyIdRef.current = nextBodyId;
+            setNearbyDeadBody(foundBody);
+          }
 
           // Kill Target Proximity (Requires Impostor + Living Victim + Line of Sight through walls & locked doors)
           let foundKillTarget: Player | null = null;
@@ -809,7 +844,11 @@ export function GameCanvas({
               }
             }
           }
-          setNearbyKillTarget(foundKillTarget);
+          const nextKillTargetId = foundKillTarget ? foundKillTarget.id : null;
+          if (nearbyKillTargetIdRef.current !== nextKillTargetId) {
+            nearbyKillTargetIdRef.current = nextKillTargetId;
+            setNearbyKillTarget(foundKillTarget);
+          }
 
           // Vent Proximity (Impostors only)
           let foundVent: VentDefinition | null = null;
@@ -829,7 +868,11 @@ export function GameCanvas({
               }
             }
           }
-          setNearbyVent(foundVent);
+          const nextVentId = foundVent ? foundVent.id : null;
+          if (nearbyVentIdRef.current !== nextVentId) {
+            nearbyVentIdRef.current = nextVentId;
+            setNearbyVent(foundVent);
+          }
 
           // 3. Smooth Interpolation (Lerp) for Remote Players
           const activePeerIds = new Set(Object.keys(curAllPlayers));

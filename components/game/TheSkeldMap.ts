@@ -554,13 +554,40 @@ function drawDetailedRoomObjects(ctx: CanvasRenderingContext2D, time: number) {
   ctx.fillStyle = '#064e3b'; ctx.beginPath(); ctx.ellipse(adminTableX, adminTableY, 48, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   const radarAngle = (time / 1000) % (Math.PI * 2);
   ctx.strokeStyle = '#34d399'; ctx.beginPath(); ctx.moveTo(adminTableX, adminTableY); ctx.lineTo(adminTableX + Math.cos(radarAngle) * 44, adminTableY + Math.sin(radarAngle) * 18); ctx.stroke();
+  // 6 Swivel Conference Chairs around Admin Table
+  for (let cIdx = 0; cIdx < 6; cIdx++) {
+    const chairAngle = (cIdx / 6) * Math.PI * 2;
+    const chX = adminTableX + Math.cos(chairAngle) * 78;
+    const chY = adminTableY + Math.sin(chairAngle) * 42;
+    ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(chX, chY, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  // Card Reader Terminal on East Wall
+  ctx.fillStyle = '#334155'; ctx.fillRect(1580, 810, 24, 32); ctx.strokeRect(1580, 810, 24, 32);
+  ctx.fillStyle = '#f59e0b'; ctx.fillRect(1584, 822, 16, 4); // card swipe slot
 
   // 9. ELECTRICAL (640, 920, 240, 220)
+  // Equipment Partition Racks (Iconic Among Us blind spots)
+  const drawEquipmentRack = (rx: number, ry: number, rw: number, rh: number) => {
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(rx, ry, rw, rh); ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2; ctx.strokeRect(rx, ry, rw, rh);
+    // Yellow-black warning chevron tape on top
+    ctx.fillStyle = '#eab308'; ctx.fillRect(rx + 2, ry + 2, rw - 4, 6);
+    ctx.fillStyle = '#0f172a';
+    for (let hx = rx + 4; hx < rx + rw - 6; hx += 8) {
+      ctx.fillRect(hx, ry + 2, 4, 6);
+    }
+  };
+  drawEquipmentRack(660, 1020, 24, 60); // West partition
+  drawEquipmentRack(710, 940, 20, 48);  // North-Center divider
+
   // Central Transformer
-  const elecX = 730; const elecY = 1000;
-  ctx.fillStyle = '#334155'; ctx.fillRect(elecX, elecY, 60, 60); ctx.strokeRect(elecX, elecY, 60, 60);
-  ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.moveTo(elecX + 30, elecY + 10); ctx.lineTo(elecX + 50, elecY + 40); ctx.lineTo(elecX + 10, elecY + 40); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#000'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚡', elecX + 30, elecY + 35);
+  const elecX = 740; const elecY = 1000;
+  ctx.fillStyle = '#334155'; ctx.fillRect(elecX, elecY, 56, 56); ctx.strokeRect(elecX, elecY, 56, 56);
+  ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.moveTo(elecX + 28, elecY + 8); ctx.lineTo(elecX + 46, elecY + 36); ctx.lineTo(elecX + 10, elecY + 36); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚡', elecX + 28, elecY + 32);
+  // Floor cable conduit
+  ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(elecX + 28, elecY + 56); ctx.lineTo(elecX + 28, 1080); ctx.lineTo(770, 1080); ctx.stroke();
   // Fuse boxes on North Wall
   for (let i = 0; i < 4; i++) {
     ctx.fillStyle = '#475569'; ctx.fillRect(660 + i * 45, 925, 30, 25); ctx.strokeRect(660 + i * 45, 925, 30, 25);
@@ -580,7 +607,7 @@ function drawDetailedRoomObjects(ctx: CanvasRenderingContext2D, time: number) {
   drawEngineTurbine(400, 1180);
 
   // 11. SECURITY (580, 720, 200, 200)
-  // CCTV Monitoring Desk
+  // CCTV Monitoring Desk with 4 surveillance CRT screens
   const secX = 640; const secY = 760;
   ctx.fillStyle = '#334155'; ctx.fillRect(secX - 30, secY, 70, 26); ctx.strokeRect(secX - 30, secY, 70, 26);
   const screens = [
@@ -590,6 +617,10 @@ function drawDetailedRoomObjects(ctx: CanvasRenderingContext2D, time: number) {
   for (let sIdx = 0; sIdx < screens.length; sIdx++) {
     const scr = screens[sIdx];
     ctx.fillStyle = '#064e3b'; ctx.fillRect(scr.x, scr.y, scr.w, scr.h); ctx.strokeRect(scr.x, scr.y, scr.w, scr.h);
+    // Subtle CRT scan line
+    const scanOffset = (time / 40 + sIdx * 5) % scr.h;
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.4)';
+    ctx.fillRect(scr.x, scr.y + scanOffset, scr.w, 2);
   }
 
   // 12. REACTOR (60, 640, 220, 360)
@@ -602,13 +633,30 @@ function drawDetailedRoomObjects(ctx: CanvasRenderingContext2D, time: number) {
   coreGrad.addColorStop(0.6, `rgba(14, 165, 233, ${0.65 * reactorPulse})`);
   coreGrad.addColorStop(1, 'transparent');
   ctx.fillStyle = coreGrad; ctx.beginPath(); ctx.arc(reactorX, reactorY, 60, 0, Math.PI * 2); ctx.fill();
+  // Hand-Scanner Terminals (Upper & Lower)
+  const drawHandScanner = (hx: number, hy: number) => {
+    ctx.fillStyle = '#334155'; ctx.fillRect(hx - 16, hy - 16, 32, 32); ctx.strokeRect(hx - 16, hy - 16, 32, 32);
+    ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(hx, hy, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.font = '10px monospace'; ctx.textAlign = 'center'; ctx.fillText('✋', hx, hy + 4);
+  };
+  drawHandScanner(100, 720);
+  drawHandScanner(100, 920);
 
   // 14. MEDBAY (680, 500, 260, 260)
-  // Hologram Scan Pad at Bottom-Right
+  // Centrifuge / Sample testing counter
+  ctx.fillStyle = '#334155'; ctx.fillRect(860, 530, 44, 40); ctx.strokeRect(860, 530, 44, 40);
+  const testTubes = ['#ef4444', '#3b82f6', '#22c55e', '#eab308'];
+  for (let tIdx = 0; tIdx < 4; tIdx++) {
+    ctx.fillStyle = testTubes[tIdx]; ctx.fillRect(866 + tIdx * 9, 536, 5, 14);
+  }
+  // Hologram Scan Pad at Bottom-Right with concentric expanding rings
   const scanPadX = 840; const scanPadY = 680;
   ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.ellipse(scanPadX, scanPadY, 40, 24, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   const medbayPulse = Math.sin(time / 250) * 0.25 + 0.75;
-  ctx.strokeStyle = `rgba(52, 211, 153, ${medbayPulse})`; ctx.beginPath(); ctx.ellipse(scanPadX, scanPadY, 30, 16, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = `rgba(52, 211, 153, ${medbayPulse})`; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(scanPadX, scanPadY, 30, 16, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = `rgba(16, 185, 129, ${medbayPulse * 0.7})`; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(scanPadX, scanPadY, 18, 10, 0, 0, Math.PI * 2); ctx.stroke();
   // 3 Hospital Beds along West Wall (leaves doorway completely open)
   const beds = [{ x: 700, y: 560 }, { x: 700, y: 620 }, { x: 700, y: 680 }];
   for (const bed of beds) {
