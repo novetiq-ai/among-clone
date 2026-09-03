@@ -910,10 +910,16 @@ export function GameCanvas({
                 lp.y += (p.y - lp.y) * Math.min(1, delta * 20);
               }
 
+              const isActuallyMoving = p.isMoving || distFromTarget > 0.8;
+              const dynamicFacing: 'left' | 'right' =
+                (p.x - lp.x) < -0.3 ? 'left' : (p.x - lp.x) > 0.3 ? 'right' : p.facing;
+
               renderedPlayers[p.id] = {
                 ...p,
                 x: lp.x,
                 y: lp.y,
+                facing: dynamicFacing,
+                isMoving: isActuallyMoving,
               };
             }
           }
@@ -1045,15 +1051,18 @@ export function GameCanvas({
         {/* Left: Total Tasks Progress Bar & Assigned Tasks */}
         <div className="w-56 sm:w-80 pointer-events-auto flex flex-col gap-1.5 sm:gap-2">
           {/* Global Task Bar */}
-          <div className="bg-slate-900/90 border border-slate-700 sm:border-2 rounded-xl sm:rounded-2xl p-2 sm:p-3 shadow-xl backdrop-blur-sm">
+          <div className="bg-slate-900/90 border border-slate-700 sm:border-2 rounded-xl sm:rounded-2xl p-2 sm:p-3 shadow-2xl backdrop-blur-md">
             <div className="flex justify-between items-center text-[9px] sm:text-[10px] font-mono font-bold uppercase text-slate-300 mb-1">
-              <span>{systemsDisabledByComms ? 'SIGNAL GESTÖRT' : 'GESAMTAUFGABEN'}</span>
-              <span className={systemsDisabledByComms ? 'text-amber-400' : 'text-emerald-400'}>
+              <span className="flex items-center gap-1.5">
+                <span className={`inline-block w-2 h-2 rounded-full ${systemsDisabledByComms ? 'bg-amber-400' : 'bg-emerald-400'} animate-pulse`} />
+                {systemsDisabledByComms ? 'SIGNAL GESTÖRT' : 'GESAMTAUFGABEN'}
+              </span>
+              <span className={systemsDisabledByComms ? 'text-amber-400 font-mono' : 'text-emerald-400 font-mono font-black'}>
                 {systemsDisabledByComms ? '--' : `${progressPercent}%`}
               </span>
             </div>
             <div
-              className="w-full h-2.5 sm:h-3 bg-slate-950 rounded-full border border-slate-800 overflow-hidden"
+              className="relative w-full h-3 sm:h-3.5 bg-slate-950 rounded-full border-2 border-slate-700/80 overflow-hidden shadow-inner"
               role="progressbar"
               aria-label="Fortschritt der Gesamtaufgaben"
               aria-valuemin={0}
@@ -1061,10 +1070,10 @@ export function GameCanvas({
               aria-valuenow={systemsDisabledByComms ? undefined : progressPercent}
             >
               <div
-                className={`h-full transition-all duration-300 motion-reduce:transition-none ${
+                className={`h-full transition-all duration-500 motion-reduce:transition-none ${
                   systemsDisabledByComms
                     ? 'bg-amber-500/30'
-                    : 'bg-gradient-to-r from-emerald-500 to-green-400'
+                    : 'bg-gradient-to-r from-emerald-500 via-green-400 to-lime-300 shadow-[0_0_12px_rgba(74,222,128,0.8)]'
                 }`}
                 style={{ width: `${visibleProgressPercent}%` }}
               />
@@ -1257,16 +1266,19 @@ export function GameCanvas({
       )}
 
       {/* BOTTOM RIGHT: Action Buttons */}
-      <div className="absolute bottom-4 sm:bottom-6 right-4 sm:right-6 flex items-center gap-2 sm:gap-3 z-40 select-none pointer-events-auto">
+      <div className="absolute bottom-4 sm:bottom-6 right-4 sm:right-6 flex items-center gap-2 sm:gap-3.5 z-40 select-none pointer-events-auto">
         {/* Sabotage Button (Impostor only) */}
         {localPlayer.role === 'impostor' && localPlayer.isAlive && onTriggerSabotage && (
           <button
             type="button"
             onClick={() => setShowSabotageModal(true)}
-            className="w-14 h-14 sm:w-18 sm:h-18 rounded-2xl border-2 border-red-500 bg-red-950/80 hover:bg-red-900 text-red-400 shadow-2xl flex flex-col items-center justify-center font-mono font-black text-xs uppercase transition-all cursor-pointer select-none touch-manipulation hover:scale-105 active:scale-90"
+            className="relative w-14 h-14 sm:w-18 sm:h-18 rounded-2xl sm:rounded-3xl border-2 border-red-500/80 bg-gradient-to-b from-red-900/70 to-red-950/90 hover:from-red-800 hover:to-red-900 text-red-300 shadow-xl shadow-red-950/60 backdrop-blur-md flex flex-col items-center justify-center font-mono font-black text-xs uppercase transition-all cursor-pointer select-none touch-manipulation hover:scale-105 active:scale-90 active:brightness-125 group"
           >
-            <Flame className="w-5 h-5 sm:w-6 sm:h-6" />
-            <span className="text-[9px] sm:text-[10px]">SABOTAGE</span>
+            <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-md bg-black/80 border border-red-500/50 text-[8px] font-mono text-red-300 font-bold hidden sm:inline">
+              [X]
+            </span>
+            <Flame className="w-5 h-5 sm:w-6 sm:h-6 text-red-400 group-hover:scale-110 transition-transform" />
+            <span className="text-[9px] sm:text-[10px] tracking-tight">SABOTAGE</span>
           </button>
         )}
 
@@ -1282,16 +1294,19 @@ export function GameCanvas({
               }
             }}
             disabled={!localPlayer.inVent && !nearbyVent}
-            className={`w-14 h-14 sm:w-18 sm:h-18 rounded-2xl border-2 flex flex-col items-center justify-center font-mono font-black text-xs uppercase shadow-2xl transition-all cursor-pointer select-none touch-manipulation pointer-events-auto ${
+            className={`relative w-14 h-14 sm:w-18 sm:h-18 rounded-2xl sm:rounded-3xl border-2 flex flex-col items-center justify-center font-mono font-black text-xs uppercase shadow-xl backdrop-blur-md transition-all cursor-pointer select-none touch-manipulation pointer-events-auto ${
               localPlayer.inVent
-                ? 'bg-red-600 border-white text-white animate-pulse'
+                ? 'bg-gradient-to-b from-purple-600 to-purple-800 border-white text-white shadow-purple-950/80 ring-4 ring-purple-500/40 animate-pulse'
                 : nearbyVent
-                ? 'bg-slate-900 border-red-500 text-red-400 shadow-red-950/50 hover:scale-105 active:scale-90'
+                ? 'bg-gradient-to-b from-purple-950/80 to-slate-950/90 border-purple-500 text-purple-300 shadow-purple-950/60 ring-2 ring-purple-500/40 hover:scale-105 active:scale-90'
                 : 'bg-slate-950/60 border-slate-800 text-slate-600 opacity-40 cursor-not-allowed'
             }`}
           >
+            <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-md bg-black/80 border border-purple-500/50 text-[8px] font-mono text-purple-300 font-bold hidden sm:inline">
+              [V]
+            </span>
             <span className="text-lg sm:text-xl">🕳️</span>
-            <span className="text-[9px] sm:text-[10px]">{localPlayer.inVent ? 'EXIT' : 'VENT'}</span>
+            <span className="text-[9px] sm:text-[10px] tracking-tight">{localPlayer.inVent ? 'EXIT' : 'VENT'}</span>
           </button>
         )}
 
@@ -1310,14 +1325,17 @@ export function GameCanvas({
             }
           }}
           disabled={!nearbyDeadBody}
-          className={`w-14 h-14 sm:w-18 sm:h-18 rounded-2xl border-2 flex flex-col items-center justify-center font-mono font-black text-xs uppercase shadow-2xl transition-all cursor-pointer select-none touch-manipulation pointer-events-auto ${
+          className={`relative w-14 h-14 sm:w-18 sm:h-18 rounded-2xl sm:rounded-3xl border-2 flex flex-col items-center justify-center font-mono font-black text-xs uppercase shadow-xl backdrop-blur-md transition-all cursor-pointer select-none touch-manipulation pointer-events-auto ${
             nearbyDeadBody
-              ? 'bg-amber-600 hover:bg-amber-500 border-amber-300 text-white shadow-amber-950/50 hover:scale-105 active:scale-90 animate-bounce'
+              ? 'bg-gradient-to-b from-amber-500 to-amber-700 hover:from-amber-400 hover:to-amber-600 border-amber-200 text-white shadow-amber-950/70 ring-4 ring-amber-400/50 hover:scale-105 active:scale-90 animate-bounce'
               : 'bg-slate-950/60 border-slate-800 text-slate-600 opacity-40 cursor-not-allowed'
           }`}
         >
+          <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-md bg-black/80 border border-amber-500/50 text-[8px] font-mono text-amber-300 font-bold hidden sm:inline">
+            [R]
+          </span>
           <Megaphone className="w-5 h-5 sm:w-6 sm:h-6" />
-          <span className="text-[9px] sm:text-[10px]">REPORT</span>
+          <span className="text-[9px] sm:text-[10px] tracking-tight">REPORT</span>
         </button>
 
         {/* Kill Button (Impostor only) */}
@@ -1332,14 +1350,17 @@ export function GameCanvas({
               }
             }}
             disabled={!nearbyKillTarget || killCooldown > 0 || !localPlayer.isAlive}
-            className={`relative w-16 h-16 sm:w-22 sm:h-22 rounded-2xl sm:rounded-3xl border-2 flex flex-col items-center justify-center font-mono font-black text-xs uppercase shadow-2xl transition-all cursor-pointer select-none touch-manipulation pointer-events-auto ${
+            className={`relative w-16 h-16 sm:w-22 sm:h-22 rounded-2xl sm:rounded-3xl border-2 flex flex-col items-center justify-center font-mono font-black text-xs uppercase shadow-2xl backdrop-blur-md transition-all cursor-pointer select-none touch-manipulation pointer-events-auto ${
               nearbyKillTarget && killCooldown === 0
-                ? 'bg-red-600 hover:bg-red-500 border-red-300 text-white shadow-red-950/60 hover:scale-105 active:scale-90 animate-pulse'
+                ? 'bg-gradient-to-b from-red-600 to-red-800 hover:from-red-500 hover:to-red-700 border-red-200 text-white shadow-red-950/80 ring-4 ring-red-500/50 hover:scale-105 active:scale-90 animate-pulse'
                 : 'bg-slate-950/70 border-slate-800 text-slate-500 opacity-60 cursor-not-allowed'
             }`}
           >
+            <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-md bg-black/80 border border-red-500/50 text-[8px] font-mono text-red-300 font-bold hidden sm:inline">
+              [Q]
+            </span>
             <Skull className="w-6 h-6 sm:w-8 sm:h-8" />
-            <span className="text-[9px] sm:text-[10px]">{killCooldown > 0 ? `${killCooldown}s` : 'KILL'}</span>
+            <span className="text-[9px] sm:text-[10px] tracking-tight">{killCooldown > 0 ? `${killCooldown}s` : 'KILL'}</span>
           </button>
         )}
 
@@ -1354,48 +1375,51 @@ export function GameCanvas({
             }
           }}
           disabled={!canUseAction || hasBlockingOverlay || (nearbyEmergencyButton && emergencyCooldown > 0)}
-          className={`w-16 h-16 sm:w-22 sm:h-22 rounded-2xl sm:rounded-3xl border-2 flex flex-col items-center justify-center font-mono font-black text-xs uppercase shadow-2xl transition-all cursor-pointer select-none touch-manipulation pointer-events-auto ${
+          className={`relative w-16 h-16 sm:w-22 sm:h-22 rounded-2xl sm:rounded-3xl border-2 flex flex-col items-center justify-center font-mono font-black text-xs uppercase shadow-2xl backdrop-blur-md transition-all cursor-pointer select-none touch-manipulation pointer-events-auto ${
             nearbyEmergencyButton
               ? emergencyCooldown > 0
-                ? 'bg-amber-900/60 border-amber-500 text-amber-300 shadow-amber-950/60 opacity-80 cursor-not-allowed'
-                : 'bg-red-600 hover:bg-red-500 border-red-300 text-white shadow-red-950/60 hover:scale-105 active:scale-90 animate-bounce'
+                ? 'bg-amber-950/70 border-amber-500/60 text-amber-300 shadow-amber-950/60 opacity-80 cursor-not-allowed'
+                : 'bg-gradient-to-b from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 border-red-200 text-white shadow-red-950/80 ring-4 ring-red-500/50 hover:scale-105 active:scale-90 animate-bounce'
               : nearbyFixSabotage
-              ? 'bg-red-600 hover:bg-red-500 border-red-300 text-white shadow-red-950/60 hover:scale-105 active:scale-90 animate-bounce'
+              ? 'bg-gradient-to-b from-red-600 to-amber-700 hover:from-red-500 hover:to-amber-600 border-red-200 text-white shadow-red-950/80 ring-4 ring-red-500/50 hover:scale-105 active:scale-90 animate-bounce'
               : nearbySecurityDesk
-              ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-300 text-white shadow-emerald-950/60 hover:scale-105 active:scale-90'
+              ? 'bg-gradient-to-b from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 border-emerald-200 text-white shadow-emerald-950/80 ring-4 ring-emerald-500/40 hover:scale-105 active:scale-90'
               : nearbyAdminTable
-              ? 'bg-cyan-600 hover:bg-cyan-500 border-cyan-300 text-white shadow-cyan-950/60 hover:scale-105 active:scale-90'
+              ? 'bg-gradient-to-b from-cyan-600 to-blue-700 hover:from-cyan-500 hover:to-blue-600 border-cyan-200 text-white shadow-cyan-950/80 ring-4 ring-cyan-500/40 hover:scale-105 active:scale-90'
               : nearbyTask
-              ? 'bg-cyan-600 hover:bg-cyan-500 border-cyan-300 text-white shadow-cyan-950/60 hover:scale-105 active:scale-90'
+              ? 'bg-gradient-to-b from-cyan-600 to-blue-700 hover:from-cyan-500 hover:to-blue-600 border-cyan-200 text-white shadow-cyan-950/80 ring-4 ring-cyan-500/40 hover:scale-105 active:scale-90'
               : 'bg-slate-950/70 border-slate-800 text-slate-500 opacity-60 cursor-not-allowed'
           }`}
         >
+          <span className="absolute -top-1 -right-1 px-1.5 py-0.5 rounded-md bg-black/80 border border-slate-600 text-[8px] font-mono text-slate-300 font-bold hidden sm:inline">
+            [E / SPACE]
+          </span>
           {nearbyEmergencyButton ? (
             <>
               <Megaphone className={`w-6 h-6 sm:w-8 sm:h-8 ${emergencyCooldown === 0 ? 'animate-bounce' : ''}`} />
-              <span className="text-[9px] sm:text-[10px]">
+              <span className="text-[9px] sm:text-[10px] tracking-tight">
                 {emergencyCooldown > 0 ? `${emergencyCooldown}s` : 'MEETING'}
               </span>
             </>
           ) : nearbyFixSabotage ? (
             <>
               <AlertTriangle className="w-6 h-6 sm:w-8 sm:h-8 animate-bounce" />
-              <span className="text-[9px] sm:text-[10px]">REPARIEREN</span>
+              <span className="text-[9px] sm:text-[10px] tracking-tight">REPARIEREN</span>
             </>
           ) : nearbySecurityDesk ? (
             <>
               <Camera className="w-6 h-6 sm:w-8 sm:h-8" />
-              <span className="text-[9px] sm:text-[10px]">CCTV</span>
+              <span className="text-[9px] sm:text-[10px] tracking-tight">CCTV</span>
             </>
           ) : nearbyAdminTable ? (
             <>
               <MapIcon className="w-6 h-6 sm:w-8 sm:h-8" />
-              <span className="text-[9px] sm:text-[10px]">RADAR</span>
+              <span className="text-[9px] sm:text-[10px] tracking-tight">RADAR</span>
             </>
           ) : (
             <>
               <Wrench className="w-6 h-6 sm:w-8 sm:h-8" />
-              <span className="text-[9px] sm:text-[10px]">USE</span>
+              <span className="text-[9px] sm:text-[10px] tracking-tight">USE</span>
             </>
           )}
         </button>

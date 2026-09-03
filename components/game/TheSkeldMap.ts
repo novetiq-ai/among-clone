@@ -842,19 +842,56 @@ function drawDeadBodies(
     ctx.save();
     ctx.translate(body.x, body.y);
 
-    // Blood Pool
-    ctx.fillStyle = 'rgba(185, 28, 28, 0.8)';
-    ctx.beginPath(); ctx.ellipse(0, 10, 24, 14, 0, 0, Math.PI * 2); ctx.fill();
+    // 1. Blood Pool with Splatter Droplets
+    ctx.fillStyle = 'rgba(185, 28, 28, 0.85)';
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 26, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Dark core blood
+    ctx.fillStyle = 'rgba(127, 29, 29, 0.9)';
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 18, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Blood splatter droplets
+    ctx.fillStyle = 'rgba(185, 28, 28, 0.75)';
+    ctx.beginPath();
+    ctx.arc(-24, 6, 3, 0, Math.PI * 2);
+    ctx.arc(22, 14, 2.5, 0, Math.PI * 2);
+    ctx.arc(-10, 22, 2.5, 0, Math.PI * 2);
+    ctx.arc(16, 2, 2, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Lower half of body
+    // 2. Detached Backpack resting in blood
+    ctx.fillStyle = colInfo.shadow;
+    ctx.beginPath();
+    ctx.roundRect(-22, 2, 8, 16, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // 3. Lower Torso & Legs
     ctx.fillStyle = colInfo.hex;
-    ctx.beginPath(); ctx.roundRect(-14, -6, 28, 20, [0, 0, 8, 8]); ctx.fill();
-    ctx.strokeStyle = '#000000'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-14, -2, 28, 18, [0, 0, 8, 8]);
+    ctx.fill();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
 
-    // Bone sticking out
+    // Legs partition slit
+    ctx.fillStyle = colInfo.shadow;
+    ctx.fillRect(-2, 6, 4, 10);
+
+    // 4. Severed Bone sticking straight up (1:1 Among Us double joint)
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(-3, -16, 6, 12);
-    ctx.beginPath(); ctx.arc(-3, -16, 4, 0, Math.PI * 2); ctx.arc(3, -16, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(-4, -14, 8, 14);
+    ctx.beginPath();
+    ctx.arc(-3.5, -14, 4.5, 0, Math.PI * 2);
+    ctx.arc(3.5, -14, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2.4;
     ctx.stroke();
 
     ctx.restore();
@@ -893,45 +930,186 @@ function drawPlayers(
     }
 
     const colInfo = PLAYER_COLORS.find((c) => c.id === player.color) || PLAYER_COLORS[0];
+    const isFacingLeft = player.facing === 'left';
+    const isMoving = Boolean(player.isMoving);
+    const isGhost = !player.isAlive;
+
+    // --- 1:1 WALK CYCLE & BOBBING ---
+    // Frequency: ~4.5 steps/sec
+    const walkPhase = isMoving ? (time / 65) % (Math.PI * 2) : 0;
+    const walkBob = isMoving ? Math.abs(Math.sin(walkPhase)) * -3.5 : Math.sin(time / 400) * 0.6;
+    const walkTilt = isMoving ? Math.sin(walkPhase) * 0.08 : 0;
+
+    // Ghost floating levitation
+    const ghostFloat = isGhost ? Math.sin(time / 200 + player.x * 0.02) * 4.5 : 0;
+    const ghostWobble = isGhost ? Math.cos(time / 250) * 0.05 : 0;
+
+    const totalOffsetY = isGhost ? ghostFloat : walkBob;
+    const totalTilt = isGhost ? ghostWobble : walkTilt;
 
     ctx.save();
-    ctx.translate(player.x, player.y);
+    ctx.translate(player.x, player.y + totalOffsetY);
 
-    if (!player.isAlive) {
-      ctx.globalAlpha = 0.55;
-    }
-
-    // Shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.beginPath(); ctx.ellipse(0, 18, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
-
-    // Backpack
-    ctx.fillStyle = colInfo.shadow;
-    ctx.beginPath(); ctx.roundRect(-18, -8, 8, 18, 4); ctx.fill();
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.stroke();
-
-    // Crewmate Body
-    ctx.fillStyle = colInfo.hex;
-    ctx.beginPath(); ctx.roundRect(-12, -18, 24, 32, [12, 12, 6, 6]); ctx.fill();
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 2.5; ctx.stroke();
-
-    // Visor Glass
-    ctx.fillStyle = '#7dd3fc';
-    ctx.beginPath(); ctx.roundRect(2, -12, 14, 10, 5); ctx.fill();
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.ellipse(6, -10, 4, 2, -0.3, 0, Math.PI * 2); ctx.fill();
-
-    // Hat
-    if (player.hat && player.hat !== 'none') {
-      drawPlayerCanvasHat(ctx, player.hat);
-    }
-
-    // Player Name Tag
+    // 1. Draw Player Name Tag (Always un-flipped so text is readable)
+    ctx.save();
     ctx.fillStyle = player.role === 'impostor' && localPlayer.role === 'impostor' ? '#ef4444' : '#ffffff';
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(player.name, 0, -26);
+    ctx.shadowColor = 'rgba(0,0,0,0.85)';
+    ctx.shadowBlur = 4;
+    ctx.fillText(player.name, 0, -28);
+    ctx.restore();
+
+    // 2. Flip canvas horizontally if facing left
+    if (isFacingLeft) {
+      ctx.scale(-1, 1);
+    }
+
+    if (totalTilt !== 0) {
+      ctx.rotate(totalTilt);
+    }
+
+    if (isGhost) {
+      ctx.globalAlpha = 0.6;
+    }
+
+    // 3. Shadow on floor under player (Alive only, scales slightly with bob)
+    if (!isGhost) {
+      const shadowScale = 1 - (Math.abs(walkBob) / 24);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(0, 18 - walkBob, 14 * shadowScale, 5.5 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. Distinct Animated Legs (Alive only)
+    if (!isGhost) {
+      // Left leg (back leg, darker shadow fill)
+      const leftLegAngle = isMoving ? Math.sin(walkPhase) * 0.45 : 0;
+      const leftLegYOffset = isMoving ? Math.sin(walkPhase) * 3 : 0;
+      ctx.save();
+      ctx.translate(-7, 10);
+      ctx.rotate(leftLegAngle);
+      ctx.fillStyle = colInfo.shadow;
+      ctx.beginPath();
+      ctx.roundRect(-4.5, 0, 9, 10 + leftLegYOffset, [0, 0, 5, 5]);
+      ctx.fill();
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.restore();
+
+      // Right leg (front leg, primary color)
+      const rightLegAngle = isMoving ? -Math.sin(walkPhase) * 0.45 : 0;
+      const rightLegYOffset = isMoving ? -Math.sin(walkPhase) * 3 : 0;
+      ctx.save();
+      ctx.translate(4, 10);
+      ctx.rotate(rightLegAngle);
+      ctx.fillStyle = colInfo.hex;
+      ctx.beginPath();
+      ctx.roundRect(-4.5, 0, 9, 10 + rightLegYOffset, [0, 0, 5, 5]);
+      ctx.fill();
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 5. Backpack (Oxygen tank on rear)
+    ctx.save();
+    ctx.fillStyle = colInfo.shadow;
+    ctx.beginPath();
+    ctx.roundRect(-18, -10, 8, 19, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    // Backpack subtle highlight
+    ctx.fillStyle = colInfo.hex;
+    ctx.beginPath();
+    ctx.roundRect(-17, -8, 6, 8, 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 6. Main Body (Bean shape with 2.5D shadow) or Ghost Float Body
+    if (isGhost) {
+      // Flowing wavy ghost body with trailing tail
+      const tailWave1 = Math.sin(time / 140) * 4;
+      const tailWave2 = Math.cos(time / 140) * 3;
+
+      ctx.fillStyle = colInfo.hex;
+      ctx.beginPath();
+      // Rounded top head
+      ctx.moveTo(-13, 0);
+      ctx.bezierCurveTo(-13, -20, 13, -20, 13, 0);
+      // Right side down to tail
+      ctx.lineTo(13, 10);
+      ctx.bezierCurveTo(10, 18, 5 + tailWave1, 24, 0 + tailWave2, 28);
+      // Tail wisp back up to left side
+      ctx.bezierCurveTo(-6 + tailWave1, 22, -13, 16, -13, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // Ghost soft aura
+      ctx.shadowColor = colInfo.hex;
+      ctx.shadowBlur = 14;
+    } else {
+      // Solid Alive Body with 2.5D Shading
+      ctx.fillStyle = colInfo.hex;
+      ctx.beginPath();
+      ctx.roundRect(-13, -19, 26, 31, [13, 13, 7, 7]);
+      ctx.fill();
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // Bottom crescent belly shadow (1:1 authentic Among Us shading)
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(-13, -19, 26, 31, [13, 13, 7, 7]);
+      ctx.clip();
+      ctx.fillStyle = colInfo.shadow;
+      ctx.beginPath();
+      ctx.ellipse(-1, 14, 18, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 7. Visor Glass (Iconic reflective Cyan/Sky-Blue visor)
+    ctx.save();
+    const visorX = 1;
+    const visorY = -12;
+    const visorW = 15;
+    const visorH = 11;
+
+    // Gradient for reflective glass
+    const visorGrad = ctx.createLinearGradient(visorX, visorY, visorX, visorY + visorH);
+    visorGrad.addColorStop(0, '#bae6fd');
+    visorGrad.addColorStop(0.4, '#38bdf8');
+    visorGrad.addColorStop(1, '#0284c7');
+
+    ctx.fillStyle = visorGrad;
+    ctx.beginPath();
+    ctx.roundRect(visorX, visorY, visorW, visorH, 5.5);
+    ctx.fill();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Visor white pill shine reflection (top-left)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(visorX + 2.5, visorY + 2, 7.5, 3, 1.5);
+    ctx.fill();
+    ctx.restore();
+
+    // 8. Hat
+    if (player.hat && player.hat !== 'none') {
+      drawPlayerCanvasHat(ctx, player.hat);
+    }
 
     ctx.restore();
   }
@@ -942,31 +1120,280 @@ function drawPlayerCanvasHat(ctx: CanvasRenderingContext2D, hat?: HatType) {
   ctx.save();
   ctx.translate(0, -18);
 
-  if (hat === 'party') {
-    ctx.fillStyle = '#f59e0b';
-    ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(0, -18); ctx.lineTo(8, 0); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.stroke();
-  } else if (hat === 'beanie') {
-    ctx.fillStyle = '#3b82f6';
-    ctx.beginPath(); ctx.arc(0, -2, 12, Math.PI, 0); ctx.fill();
-    ctx.stroke();
-  } else if (hat === 'crown') {
-    ctx.fillStyle = '#eab308';
-    ctx.beginPath();
-    ctx.moveTo(-10, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, -6); ctx.lineTo(0, -14); ctx.lineTo(5, -6); ctx.lineTo(10, -12); ctx.lineTo(10, 0);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-  } else if (hat === 'tophat') {
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(-12, -2, 24, 4); ctx.fillRect(-8, -16, 16, 14); ctx.stroke();
-  } else if (hat === 'viking') {
-    ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.arc(0, 0, 12, Math.PI, 0); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(-16, -10); ctx.lineTo(-8, -4); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(16, -10); ctx.lineTo(8, -4); ctx.fill();
-  } else {
-    // Default cap
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath(); ctx.arc(0, 0, 10, Math.PI, 0); ctx.lineTo(12, 0); ctx.fill(); ctx.stroke();
+  switch (hat) {
+    case 'sprout': {
+      // Green sprout with stem and 2 leaves
+      ctx.strokeStyle = '#15803d';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(2, -10, 0, -16);
+      ctx.stroke();
+      // Left leaf
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.ellipse(-5, -16, 6, 3, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Right leaf
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.ellipse(5, -14, 5, 2.5, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+
+    case 'dum': {
+      // Yellow post-it note with "DUM" written on it
+      ctx.save();
+      ctx.rotate(-0.15);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-10, -14, 20, 16);
+      ctx.strokeStyle = '#ca8a04';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-10, -14, 20, 16);
+      ctx.fillStyle = '#000000';
+      ctx.font = 'bold 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('DUM', 0, -3);
+      ctx.restore();
+      break;
+    }
+
+    case 'knife': {
+      // Bloody combat knife through the head
+      ctx.save();
+      ctx.rotate(-0.2);
+      // Blade on left
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.moveTo(-16, -2);
+      ctx.lineTo(2, 2);
+      ctx.lineTo(2, 7);
+      ctx.lineTo(-12, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // Handle on right
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(2, 2, 12, 5);
+      ctx.strokeRect(2, 2, 12, 5);
+      // Blood drop
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(-2, 8, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+    }
+
+    case 'devil': {
+      // Red devil horns
+      ctx.fillStyle = '#dc2626';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1.5;
+      // Left horn
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.quadraticCurveTo(-14, -6, -12, -14);
+      ctx.quadraticCurveTo(-7, -8, -4, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Right horn
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.quadraticCurveTo(14, -6, 12, -14);
+      ctx.quadraticCurveTo(7, -8, 4, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+
+    case 'halo': {
+      // Golden floating halo ring
+      ctx.save();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = '#fde047';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 14, 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      break;
+    }
+
+    case 'egg': {
+      // Fried egg on head
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 12, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Yolk
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(0, -1, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'cheese': {
+      // Wedge of cheese
+      ctx.fillStyle = '#facc15';
+      ctx.strokeStyle = '#ca8a04';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-8, 2);
+      ctx.lineTo(10, 2);
+      ctx.lineTo(2, -12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Cheese holes
+      ctx.fillStyle = '#ca8a04';
+      ctx.beginPath();
+      ctx.arc(1, -4, 2, 0, Math.PI * 2);
+      ctx.arc(-3, 0, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'cat': {
+      // Cat ears
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1.5;
+      // Left ear
+      ctx.beginPath();
+      ctx.moveTo(-10, 2); ctx.lineTo(-12, -10); ctx.lineTo(-4, 0); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.moveTo(-9, 0); ctx.lineTo(-10, -7); ctx.lineTo(-5, -1); ctx.closePath();
+      ctx.fill();
+      // Right ear
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.moveTo(10, 2); ctx.lineTo(12, -10); ctx.lineTo(4, 0); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.moveTo(9, 0); ctx.lineTo(10, -7); ctx.lineTo(5, -1); ctx.closePath();
+      ctx.fill();
+      break;
+    }
+
+    case 'cowboy': {
+      // Brown cowboy hat with wide curved brim
+      ctx.fillStyle = '#92400e';
+      ctx.strokeStyle = '#451a03';
+      ctx.lineWidth = 1.5;
+      // Curved brim
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 18, 5, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      // Crown
+      ctx.beginPath();
+      ctx.roundRect(-8, -12, 16, 12, [4, 4, 0, 0]);
+      ctx.fill(); ctx.stroke();
+      break;
+    }
+
+    case 'santa': {
+      // Santa hat with white pompom
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = '#991b1b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, 0);
+      ctx.quadraticCurveTo(0, -18, 14, -12);
+      ctx.lineTo(8, 0);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // White rim
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(-12, -2, 24, 5, 2.5);
+      ctx.fill();
+      // White pompom
+      ctx.beginPath();
+      ctx.arc(15, -11, 4, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
+
+    case 'party': {
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(0, -18); ctx.lineTo(8, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#000000'; ctx.lineWidth = 1.5; ctx.stroke();
+      // Colorful stripes
+      ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-4, -6); ctx.lineTo(4, -6); ctx.stroke();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.beginPath(); ctx.moveTo(-2, -12); ctx.lineTo(2, -12); ctx.stroke();
+      break;
+    }
+
+    case 'beanie': {
+      ctx.fillStyle = '#3b82f6';
+      ctx.beginPath(); ctx.arc(0, -2, 12, Math.PI, 0); ctx.fill();
+      ctx.strokeStyle = '#000000'; ctx.lineWidth = 1.5; ctx.stroke();
+      // Pompom on top
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.arc(0, -14, 4, 0, Math.PI * 2); ctx.fill();
+      break;
+    }
+
+    case 'crown': {
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.moveTo(-10, 0); ctx.lineTo(-10, -12); ctx.lineTo(-5, -6); ctx.lineTo(0, -14); ctx.lineTo(5, -6); ctx.lineTo(10, -12); ctx.lineTo(10, 0);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 1.5; ctx.stroke();
+      // Jewels
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(-6, -4, 2, 2);
+      ctx.fillStyle = '#3b82f6'; ctx.fillRect(-1, -4, 2, 2);
+      ctx.fillStyle = '#10b981'; ctx.fillRect(4, -4, 2, 2);
+      break;
+    }
+
+    case 'tophat': {
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-14, -2, 28, 4); ctx.strokeRect(-14, -2, 28, 4);
+      ctx.fillRect(-9, -18, 18, 16); ctx.strokeRect(-9, -18, 18, 16);
+      // Red ribbon band
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-9, -6, 18, 4);
+      break;
+    }
+
+    case 'viking': {
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath(); ctx.arc(0, 0, 12, Math.PI, 0); ctx.fill();
+      ctx.strokeStyle = '#451a03'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(-16, -10); ctx.lineTo(-8, -4); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(16, -10); ctx.lineTo(8, -4); ctx.fill();
+      break;
+    }
+
+    default: {
+      // Baseball cap
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath(); ctx.arc(0, 0, 10, Math.PI, 0); ctx.lineTo(12, 0); ctx.fill();
+      ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 1.5; ctx.stroke();
+      break;
+    }
   }
   ctx.restore();
 }

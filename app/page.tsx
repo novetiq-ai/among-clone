@@ -2773,27 +2773,52 @@ function AmongUsApp() {
         />
       ) : gameState.phase === 'role_reveal' ? (
 
-        // Cinematic Role Reveal Screen
-        <div className="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center p-6 text-center select-none animate-in fade-in zoom-in-95 duration-500">
-          <div className="mb-6 transform scale-150">
-            <AstronautAvatar color={localPlayer.color} hat={localPlayer.hat || 'none'} size={90} />
+        // Cinematic 1:1 Role Reveal Screen
+        <div
+          className={`fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center select-none overflow-hidden transition-all duration-700 ${
+            localPlayer.role === 'impostor'
+              ? 'bg-[radial-gradient(ellipse_at_center,_#450a0a_0%,_#09090b_65%,_#000000_100%)]'
+              : 'bg-[radial-gradient(ellipse_at_center,_#083344_0%,_#09090b_65%,_#000000_100%)]'
+          }`}
+        >
+          {/* Subtle Ambient Scanlines */}
+          <div className="absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.35)_50%)] bg-[length:100%_4px] pointer-events-none opacity-40" />
+
+          {/* Character Avatar with dramatic spotlight shadow */}
+          <div
+            className={`mb-8 transform scale-150 sm:scale-[1.8] transition-transform duration-500 animate-in zoom-in-75 duration-700 ${
+              localPlayer.role === 'impostor'
+                ? 'drop-shadow-[0_0_35px_rgba(239,68,68,0.7)]'
+                : 'drop-shadow-[0_0_35px_rgba(56,189,248,0.7)]'
+            }`}
+          >
+            <AstronautAvatar color={localPlayer.color} hat={localPlayer.hat || 'none'} size={96} />
           </div>
-          <h2 className="text-xl font-mono text-slate-400 uppercase tracking-widest mb-2 animate-pulse">
-            SHHHHH!
+
+          <h2 className="text-xl sm:text-2xl font-mono text-slate-400 uppercase tracking-[0.35em] mb-3 animate-pulse">
+            🤫 SHHHHH!
           </h2>
-          <div className="my-3">
+
+          <div className="my-2">
             <h1
-              className={`text-5xl sm:text-6xl font-black font-mono tracking-tighter uppercase ${
-                localPlayer.role === 'impostor' ? 'text-red-500 animate-bounce' : 'text-cyan-400'
+              className={`text-5xl sm:text-7xl font-black font-mono tracking-tighter uppercase ${
+                localPlayer.role === 'impostor'
+                  ? 'text-red-500 drop-shadow-[0_0_25px_rgba(239,68,68,0.85)] animate-bounce'
+                  : 'text-cyan-400 drop-shadow-[0_0_25px_rgba(56,189,248,0.85)]'
               }`}
             >
               {localPlayer.role === 'impostor' ? '🔪 IMPOSTOR' : '🛡️ CREWMATE'}
             </h1>
           </div>
-          <p className="text-sm font-mono text-slate-300 max-w-md mt-4">
+
+          <p
+            className={`text-base sm:text-lg font-mono font-bold max-w-lg mt-4 tracking-wide ${
+              localPlayer.role === 'impostor' ? 'text-red-300/90' : 'text-cyan-200/90'
+            }`}
+          >
             {localPlayer.role === 'impostor'
               ? 'Sabotiere das Schiff und eliminiere die Besatzung unbemerkt!'
-              : 'Erledige deine Aufgaben auf der Skeld und enttarne die Impostors!'}
+              : 'Unter uns gibt es 1 Verräter. Erledige Aufgaben und enttarne ihn!'}
           </p>
         </div>
       ) : gameState.phase === 'playing' ? (
